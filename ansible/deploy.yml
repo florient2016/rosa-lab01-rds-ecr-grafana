@@ -1,0 +1,8 @@
+- name: Deploy lab application and monitoring on ROSA
+  hosts: localhost
+  gather_facts: false
+  roles:
+    - role: app
+      tags: [app]
+    - role: monitoring
+      tags: [monitoring]

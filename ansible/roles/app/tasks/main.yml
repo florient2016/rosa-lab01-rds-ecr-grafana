@@ -1,0 +1,40 @@
+- name: Namespace
+  kubernetes.core.k8s:
+    template: namespace.yaml.j2
+
+- name: StorageClass gp3 encrypted, with AWS tags on every EBS volume
+  kubernetes.core.k8s:
+    template: storageclass.yaml.j2
+
+- name: ServiceAccount bound to the IAM role (STS web identity)
+  kubernetes.core.k8s:
+    template: serviceaccount.yaml.j2
+
+- name: Configuration
+  kubernetes.core.k8s:
+    template: configmap.yaml.j2
+
+- name: Persistent volume claim (EBS gp3)
+  kubernetes.core.k8s:
+    template: pvc.yaml.j2
+
+- name: Deployment, Service, Route and ServiceMonitor
+  kubernetes.core.k8s:
+    template: "{{ item }}"
+    apply: true
+  loop:
+    - deployment.yaml.j2
+    - service.yaml.j2
+    - route.yaml.j2
+    - servicemonitor.yaml.j2
+
+- name: Wait for the deployment to be available
+  kubernetes.core.k8s_info:
+    kind: Deployment
+    namespace: "{{ app_namespace }}"
+    name: notes-api
+    wait: true
+    wait_condition:
+      type: Available
+      status: "True"
+    wait_timeout: 600

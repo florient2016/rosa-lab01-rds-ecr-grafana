@@ -1,0 +1,93 @@
+- name: Monitoring namespace
+  kubernetes.core.k8s:
+    definition:
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: "{{ monitoring_namespace }}"
+        labels: "{{ k8s_labels }}"
+
+- name: OperatorGroup scoped to the monitoring namespace
+  kubernetes.core.k8s:
+    definition:
+      apiVersion: operators.coreos.com/v1
+      kind: OperatorGroup
+      metadata:
+        name: grafana-operator
+        namespace: "{{ monitoring_namespace }}"
+      spec:
+        targetNamespaces: ["{{ monitoring_namespace }}"]
+
+- name: Subscribe to the Grafana Operator (community catalog)
+  kubernetes.core.k8s:
+    definition:
+      apiVersion: operators.coreos.com/v1alpha1
+      kind: Subscription
+      metadata:
+        name: grafana-operator
+        namespace: "{{ monitoring_namespace }}"
+      spec:
+        name: grafana-operator
+        channel: "{{ grafana_operator_channel }}"
+        source: "{{ grafana_operator_source }}"
+        sourceNamespace: openshift-marketplace
+        installPlanApproval: Automatic
+
+- name: Wait for the operator CSV to succeed
+  kubernetes.core.k8s_info:
+    api_version: operators.coreos.com/v1alpha1
+    kind: Subscription
+    namespace: "{{ monitoring_namespace }}"
+    name: grafana-operator
+  register: monitoring_sub
+  until: monitoring_sub.resources[0].status.installedCSV is defined
+  retries: 30
+  delay: 10
+
+- name: Wait for CSV phase Succeeded
+  kubernetes.core.k8s_info:
+    api_version: operators.coreos.com/v1alpha1
+    kind: ClusterServiceVersion
+    namespace: "{{ monitoring_namespace }}"
+    name: "{{ monitoring_sub.resources[0].status.installedCSV }}"
+  register: monitoring_csv
+  until: (monitoring_csv.resources | length > 0) and (monitoring_csv.resources[0].status.phase | default('')) == 'Succeeded'
+  retries: 30
+  delay: 10
+
+- name: Service account allowed to query Thanos (cluster-monitoring-view)
+  kubernetes.core.k8s:
+    template: thanos-reader.yaml.j2
+
+- name: Wait for the long lived token
+  kubernetes.core.k8s_info:
+    kind: Secret
+    namespace: "{{ monitoring_namespace }}"
+    name: grafana-thanos-token
+  register: monitoring_tok
+  until: monitoring_tok.resources[0].data.token is defined
+  retries: 12
+  delay: 5
+
+- name: Grafana instance (route + STS role for CloudWatch)
+  kubernetes.core.k8s:
+    template: grafana.yaml.j2
+
+- name: Datasources (Thanos / Prometheus and CloudWatch)
+  kubernetes.core.k8s:
+    template: datasources.yaml.j2
+
+- name: Dashboard (JSON kept as a string through a YAML block scalar)
+  kubernetes.core.k8s:
+    template: dashboard.yaml.j2
+
+- name: Wait for Grafana to be ready
+  kubernetes.core.k8s_info:
+    kind: Deployment
+    namespace: "{{ monitoring_namespace }}"
+    name: grafana-deployment
+    wait: true
+    wait_condition:
+      type: Available
+      status: "True"
+    wait_timeout: 600

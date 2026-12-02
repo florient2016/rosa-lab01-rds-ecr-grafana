@@ -1,0 +1,15 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: notes-api
+  namespace: {{ app_namespace }}
+  labels:
+    {{ k8s_labels | to_nice_yaml(indent=2) | indent(4) }}
+spec:
+  selector:
+    matchLabels:
+      app: notes-api
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s

@@ -1,0 +1,21 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: {{ storage_class_name }}
+  labels:
+    {{ k8s_labels | to_nice_yaml(indent=2) | indent(4) }}
+provisioner: ebs.csi.aws.com
+reclaimPolicy: Delete          # the EBS volume dies with the PVC: clean decommission
+allowVolumeExpansion: true
+volumeBindingMode: WaitForFirstConsumer
+parameters:
+  type: gp3
+  encrypted: "true"
+  csi.storage.k8s.io/fstype: ext4
+  tagSpecification_1: "Project={{ project }}"
+  tagSpecification_2: "Stack={{ project }}-cd"
+  tagSpecification_3: "Owner={{ owner }}"
+  tagSpecification_4: "Environment={{ environment_name }}"
+  tagSpecification_5: "Cluster={{ cluster_name }}"
+  tagSpecification_6: "ManagedBy=ansible"
+  tagSpecification_7: "Name={{ project }}-cd-ebs"

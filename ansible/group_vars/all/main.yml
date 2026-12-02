@@ -1,0 +1,19 @@
+# Values injected by scripts/40-deploy.sh:
+#   project, owner, environment_name, aws_region, image_tag, cluster_name
+#   tf_* : every output of terraform/10-infra and terraform/20-cd
+app_namespace: "{{ tf_app_namespace }}"
+app_service_account: "{{ tf_app_service_account }}"
+monitoring_namespace: "{{ tf_monitoring_namespace }}"
+app_image: "{{ tf_ecr_repository_url }}:{{ image_tag }}"
+app_replicas: 1            # RWO EBS volume: one pod, Recreate strategy
+app_pvc_size: 5Gi
+storage_class_name: "{{ project }}-gp3-tagged"
+
+grafana_operator_channel: v5
+grafana_operator_source: community-operators
+
+# Labels and AWS tags applied everywhere, same scheme as Terraform.
+k8s_labels:
+  app.kubernetes.io/part-of: "{{ project }}"
+  lab/stack: "{{ project }}-cd"
+  lab/owner: "{{ owner }}"

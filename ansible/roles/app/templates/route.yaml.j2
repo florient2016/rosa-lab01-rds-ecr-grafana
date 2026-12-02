@@ -1,0 +1,16 @@
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: notes-api
+  namespace: {{ app_namespace }}
+  labels:
+    {{ k8s_labels | to_nice_yaml(indent=2) | indent(4) }}
+spec:
+  to:
+    kind: Service
+    name: notes-api
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

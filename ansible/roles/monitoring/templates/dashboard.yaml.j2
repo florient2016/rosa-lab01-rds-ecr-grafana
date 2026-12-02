@@ -1,0 +1,17 @@
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: notes-api-overview
+  namespace: {{ monitoring_namespace }}
+  labels:
+    {{ k8s_labels | to_nice_yaml(indent=2) | indent(4) }}
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  json: |
+    {{ lookup('file', 'notes-api-dashboard.json')
+       | replace('__APP_NAMESPACE__', app_namespace)
+       | replace('__DB_IDENTIFIER__', tf_rds_identifier)
+       | replace('__AWS_REGION__', aws_region)
+       | indent(4) }}

@@ -1,0 +1,15 @@
+FROM registry.access.redhat.com/ubi9/python-311:latest
+
+LABEL org.opencontainers.image.title="notes-api" \
+      org.opencontainers.image.description="Demo API for the ROSA production lab (RDS + S3 + EBS + Prometheus)"
+
+WORKDIR /opt/app-root/src
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY app.py .
+
+# One worker with threads keeps Prometheus counters in a single process.
+# OpenShift runs the container with a random UID in group 0: the UBI
+# python image is already prepared for that.
+EXPOSE 8080
+CMD ["gunicorn", "--bind", "0.0.0.0:8080", "--workers", "1", "--threads", "4", "--access-logfile", "-", "app:app"]

@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: notes-api-data
+  namespace: {{ app_namespace }}
+  labels:
+    {{ k8s_labels | to_nice_yaml(indent=2) | indent(4) }}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: {{ storage_class_name }}
+  resources:
+    requests:
+      storage: {{ app_pvc_size }}
