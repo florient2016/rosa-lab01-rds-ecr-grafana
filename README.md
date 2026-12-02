@@ -1,6 +1,6 @@
-# ROSA Production Lab 01: RDS PostgreSQL, ECR, EBS/S3 and Grafana
+# ROSA Production Application: RDS PostgreSQL, ECR, EBS/S3 and Grafana
 
-Lab 1 of a series of production-style labs on **Red Hat OpenShift Service on AWS (ROSA) with Hosted Control Planes**.
+**Red Hat OpenShift Service on AWS (ROSA) with Hosted Control Planes**.
 An application running on ROSA consumes managed AWS services, everything is built with **Terraform, Bash and Ansible**, and everything is destroyed at the end.
 
 Full write-up: [docs/article.md](docs/article.md)
