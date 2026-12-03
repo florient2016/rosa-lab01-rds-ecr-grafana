@@ -2,6 +2,8 @@
 # Checks tools, AWS identity, ROSA and OpenShift sessions before anything is created.
 source "$(dirname "$0")/lib.sh"
 
+command -v ansible-playbook >/dev/null && command -v jq >/dev/null \
+  || die "ansible or jq missing: run scripts/install-prereqs.sh (Linux/WSL) or scripts/windows/install-prereqs.ps1 (Windows)"
 require aws terraform rosa oc jq ansible-playbook curl
 load_env
 command -v "${CONTAINER_ENGINE}" >/dev/null || die "${CONTAINER_ENGINE} not found"
@@ -23,5 +25,7 @@ ok "oc logged in as $(oc whoami)"
 
 ansible-galaxy collection list kubernetes.core >/dev/null 2>&1 \
   || ansible-galaxy collection install -r "${REPO_ROOT}/ansible/requirements.yml"
-python3 -c 'import kubernetes' 2>/dev/null || die "pip install kubernetes (python client for kubernetes.core)"
+ansible_py="$(ansible --version | sed -n 's/.*python version = .*(\(.*\))$/\1/p')"
+"${ansible_py:-python3}" -c 'import kubernetes' 2>/dev/null \
+  || die "python kubernetes client missing for ${ansible_py}: run scripts/install-prereqs.sh"
 ok "ansible kubernetes.core ready"
