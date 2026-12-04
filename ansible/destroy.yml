@@ -24,16 +24,49 @@
       retries: 30
       delay: 10
 
-    - name: Delete Grafana custom resources first (operator still running to clean up)
-      kubernetes.core.k8s:
-        state: absent
+    - name: List Grafana custom resources (operator still running to clean up)
+      kubernetes.core.k8s_info:
         api_version: grafana.integreatly.org/v1beta1
         kind: "{{ item }}"
         namespace: "{{ monitoring_namespace }}"
-        delete_all: true
+      loop: &grafana_kinds [GrafanaDashboard, GrafanaDatasource, GrafanaFolder, Grafana]
+      register: grafana_crs
+
+    - name: Delete Grafana custom resources one by one (bounded wait)
+      kubernetes.core.k8s:
+        state: absent
+        api_version: grafana.integreatly.org/v1beta1
+        kind: "{{ item.kind }}"
+        namespace: "{{ monitoring_namespace }}"
+        name: "{{ item.metadata.name }}"
         wait: true
-      loop: [GrafanaDashboard, GrafanaDatasource, Grafana]
+        wait_timeout: 120
+      loop: "{{ grafana_crs.results | map(attribute='resources') | flatten }}"
+      loop_control:
+        label: "{{ item.kind }}/{{ item.metadata.name }}"
       failed_when: false
+
+    - name: List Grafana custom resources still present
+      kubernetes.core.k8s_info:
+        api_version: grafana.integreatly.org/v1beta1
+        kind: "{{ item }}"
+        namespace: "{{ monitoring_namespace }}"
+      loop: *grafana_kinds
+      register: grafana_left
+
+    - name: Remove finalizers of the leftovers (they would block the namespace forever)
+      kubernetes.core.k8s:
+        state: patched
+        api_version: grafana.integreatly.org/v1beta1
+        kind: "{{ item.kind }}"
+        namespace: "{{ monitoring_namespace }}"
+        name: "{{ item.metadata.name }}"
+        definition:
+          metadata:
+            finalizers: []
+      loop: "{{ grafana_left.results | map(attribute='resources') | flatten }}"
+      loop_control:
+        label: "{{ item.kind }}/{{ item.metadata.name }}"
 
     - name: Find the operator CSV
       kubernetes.core.k8s_info:
@@ -55,13 +88,28 @@
         - { kind: ClusterServiceVersion, name: "{{ (sub.resources | first | default({})).status.installedCSV | default('none') }}" }
       when: item.name != 'none'
 
-    - name: Delete the monitoring namespace
+    - name: Delete the monitoring namespace (bounded wait)
       kubernetes.core.k8s:
         state: absent
         kind: Namespace
         name: "{{ monitoring_namespace }}"
         wait: true
-        wait_timeout: 600
+        wait_timeout: 300
+      failed_when: false
+
+    - name: Show what still blocks the namespace
+      kubernetes.core.k8s_info:
+        kind: Namespace
+        name: "{{ monitoring_namespace }}"
+      register: monitoring_ns
+
+    - name: Fail with the namespace conditions if it is still Terminating
+      ansible.builtin.fail:
+        msg: >-
+          {{ monitoring_namespace }} still Terminating:
+          {{ monitoring_ns.resources[0].status.conditions | default([])
+             | selectattr('status', 'equalto', 'True') | map(attribute='message') | list }}
+      when: monitoring_ns.resources | length > 0
 
     - name: Delete cluster scoped objects
       kubernetes.core.k8s:
