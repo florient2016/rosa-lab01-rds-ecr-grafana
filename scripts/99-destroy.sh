@@ -60,5 +60,9 @@ if ${purge_state}; then
   rm -rf "${GEN_DIR}"
 fi
 
-"${REPO_ROOT}/scripts/check-leftovers.sh" || true
+# Deletions (RDS, terminated instance, EBS) finish asynchronously: retry the check for up to 5 minutes.
+for attempt in 1 2 3 4 5 6; do
+  "${REPO_ROOT}/scripts/check-leftovers.sh" --clean && break
+  [[ ${attempt} -lt 6 ]] && { log "waiting 60s for deletions in progress (${attempt}/5)"; sleep 60; }
+done || true
 ok "decommission finished"

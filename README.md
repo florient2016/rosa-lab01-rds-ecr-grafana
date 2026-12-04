@@ -107,7 +107,7 @@ PGPASSWORD=$(echo "$SECRET" | jq -r .password) psql "host=<rds_endpoint> dbname=
 ```bash
 ./scripts/99-destroy.sh                # OpenShift objects, then 20-cd, then 10-infra
 ./scripts/99-destroy.sh --purge-state  # same + the S3 state bucket
-./scripts/check-leftovers.sh           # lists anything still tagged Project=<project>
+./scripts/check-leftovers.sh           # what really still exists (--clean removes orphan EBS volumes and RDS backups)
 ```
 
 The ROSA cluster itself is left untouched.

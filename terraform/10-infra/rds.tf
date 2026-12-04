@@ -99,9 +99,10 @@ resource "aws_db_instance" "postgres" {
 
   # Lab settings: the whole stack must be destroyable in one command.
   # In production set deletion_protection = true and skip_final_snapshot = false.
-  deletion_protection = false
-  skip_final_snapshot = true
-  apply_immediately   = true
+  deletion_protection      = false
+  skip_final_snapshot      = true
+  delete_automated_backups = true # also removes the rds:<id>-<date> automated snapshots
+  apply_immediately        = true
 
   tags = {
     Name = "${local.name_prefix}-postgres"
