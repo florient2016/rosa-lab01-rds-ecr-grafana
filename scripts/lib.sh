@@ -36,9 +36,35 @@ require() {
   [[ ${missing} -eq 0 ]] || die "install the missing tools first"
 }
 
+# Creates the state bucket with terraform/00-bootstrap (idempotent).
+bootstrap_state_bucket() {
+  write_common_tfvars
+  local stack="${TF_DIR}/00-bootstrap"
+  log "Bootstrap: state bucket ${STATE_BUCKET}"
+  terraform -chdir="${stack}" init -input=false
+  terraform -chdir="${stack}" apply -input=false -auto-approve -var-file="${GEN_DIR}/common.tfvars.json"
+  # S3 is eventually consistent for new buckets: wait until it answers.
+  local _
+  for _ in $(seq 1 12); do
+    aws s3api head-bucket --bucket "${STATE_BUCKET}" >/dev/null 2>&1 && break
+    sleep 5
+  done
+  ok "state bucket: ${STATE_BUCKET}"
+}
+
+# Makes sure the state bucket exists before any terraform init on the S3 backend.
+ensure_state_bucket() {
+  if aws s3api head-bucket --bucket "${STATE_BUCKET}" >/dev/null 2>&1; then
+    return 0
+  fi
+  warn "state bucket ${STATE_BUCKET} not found: creating it now (00-bootstrap)"
+  bootstrap_state_bucket
+}
+
 # tf_init <stack>: init a stack against the S3 backend (one state key per stack).
 tf_init() {
   local stack="$1"
+  ensure_state_bucket
   terraform -chdir="${TF_DIR}/${stack}" init -input=false -reconfigure \
     -backend-config="bucket=${STATE_BUCKET}" \
     -backend-config="key=${PROJECT}/${stack}/terraform.tfstate" \

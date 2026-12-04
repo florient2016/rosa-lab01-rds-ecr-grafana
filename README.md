@@ -85,7 +85,7 @@ No secret is stored in the repository: AWS credentials come from your profile, c
 ```bash
 cp config/lab.env.example config/lab.env   # set PROJECT, AWS_REGION, CLUSTER_NAME, OWNER
 ./scripts/00-check-prereqs.sh
-./scripts/10-bootstrap.sh        # S3 state bucket
+./scripts/10-bootstrap.sh        # S3 state bucket (optional: 20/30 create it if missing)
 ./scripts/20-infra.sh plan       # review, then:
 ./scripts/20-infra.sh            # RDS, S3, bastion (~10 min)
 ./scripts/30-cd.sh               # ECR, STS roles, build and push image

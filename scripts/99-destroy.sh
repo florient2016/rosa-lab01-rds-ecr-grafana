@@ -25,23 +25,29 @@ fi
 
 write_common_tfvars
 
+state_exists=true
+if ! aws s3api head-bucket --bucket "${STATE_BUCKET}" >/dev/null 2>&1; then
+  warn "state bucket ${STATE_BUCKET} not found: no Terraform state, skipping 20-cd and 10-infra"
+  state_exists=false
+fi
+
 # 2. CD layer: ECR (images included), workload IAM roles, worker ECR policy.
-if [[ -f "${GEN_DIR}/cd.tfvars.json" ]]; then
+if ${state_exists} && [[ -f "${GEN_DIR}/cd.tfvars.json" ]]; then
   log "Destroying 20-cd"
   tf_init 20-cd
   terraform -chdir="${TF_DIR}/20-cd" destroy -input=false -auto-approve \
     -var-file="${GEN_DIR}/common.tfvars.json" -var-file="${GEN_DIR}/cd.tfvars.json"
-else
+elif ${state_exists}; then
   warn ".generated/cd.tfvars.json missing: run 30-cd.sh plan once to regenerate it, then retry"
 fi
 
 # 3. Infra layer: RDS (no final snapshot), S3 app bucket, DB subnets, bastion.
-if [[ -f "${GEN_DIR}/infra.tfvars.json" ]]; then
+if ${state_exists} && [[ -f "${GEN_DIR}/infra.tfvars.json" ]]; then
   log "Destroying 10-infra (RDS deletion takes several minutes)"
   tf_init 10-infra
   terraform -chdir="${TF_DIR}/10-infra" destroy -input=false -auto-approve \
     -var-file="${GEN_DIR}/common.tfvars.json" -var-file="${GEN_DIR}/infra.tfvars.json"
-else
+elif ${state_exists}; then
   warn ".generated/infra.tfvars.json missing: run 20-infra.sh plan once to regenerate it, then retry"
 fi
 
