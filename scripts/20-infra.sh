@@ -10,7 +10,18 @@ mapfile -t priv < <(private_subnets)
 [[ ${#priv[@]} -ge 1 ]] || die "no private subnet found for the cluster"
 log "Cluster private subnets: ${priv[*]}"
 
-jq -n --arg cluster "${CLUSTER_NAME}" --argjson cidrs "${DB_SUBNET_CIDRS}" \
+# Database subnets: requested CIDRs if valid for this VPC, otherwise free /24 at the top of the VPC range.
+vpc_id="$(aws ec2 describe-subnets --subnet-ids "${priv[0]}" --query 'Subnets[0].VpcId' --output text)"
+vpc_cidrs="$(aws ec2 describe-vpcs --vpc-ids "${vpc_id}" \
+  --query 'Vpcs[0].CidrBlockAssociationSet[?CidrBlockState.State==`associated`].CidrBlock' --output json)"
+# Subnets created by this lab are excluded, so a re-run keeps the same CIDRs.
+used_cidrs="$(aws ec2 describe-subnets --filters "Name=vpc-id,Values=${vpc_id}" \
+  --query "Subnets[?!(Tags[?Key=='Project' && Value=='${PROJECT}'] && Tags[?Key=='Tier' && Value=='data'])].CidrBlock" --output json)"
+db_cidrs="$(python3 "${REPO_ROOT}/scripts/pick-db-cidrs.py" "${DB_SUBNET_CIDRS}" "${vpc_cidrs}" "${used_cidrs}")" \
+  || die "cannot find free CIDRs for the database subnets in ${vpc_id} (${vpc_cidrs})"
+log "VPC ${vpc_id} ${vpc_cidrs//[$'\n ']/} -> DB subnets ${db_cidrs}"
+
+jq -n --arg cluster "${CLUSTER_NAME}" --argjson cidrs "${db_cidrs}" \
   --argjson subnets "$(printf '%s\n' "${priv[@]}" | jq -R . | jq -s .)" \
   '{cluster_name:$cluster, cluster_private_subnet_ids:$subnets, db_subnet_cidrs:$cidrs}' \
   > "${GEN_DIR}/infra.tfvars.json"

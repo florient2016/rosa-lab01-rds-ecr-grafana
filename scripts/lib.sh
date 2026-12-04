@@ -21,7 +21,7 @@ load_env() {
   ENVIRONMENT="${ENVIRONMENT:-lab}"
   IMAGE_TAG="${IMAGE_TAG:-1.0.0}"
   CONTAINER_ENGINE="${CONTAINER_ENGINE:-podman}"
-  DB_SUBNET_CIDRS="${DB_SUBNET_CIDRS:-[\"10.0.200.0/24\",\"10.0.201.0/24\"]}"
+  DB_SUBNET_CIDRS="${DB_SUBNET_CIDRS:-auto}"
   export AWS_REGION AWS_DEFAULT_REGION="${AWS_REGION}"
   ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
   STATE_BUCKET="${PROJECT}-tfstate-${ACCOUNT_ID}-${AWS_REGION}"

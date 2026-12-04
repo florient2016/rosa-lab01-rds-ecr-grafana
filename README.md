@@ -55,7 +55,7 @@ Every AWS resource carries `Project`, `Stack`, `Environment`, `Owner`, `Cluster`
 - An existing **ROSA HCP** cluster in state `ready` (not created by this lab).
 - `aws` CLI v2 logged in to the cluster account, `rosa` logged in, `oc` logged in as cluster-admin.
 - Terraform >= 1.10, Ansible with `kubernetes.core` and the Python `kubernetes` client, `jq`, `curl`, `podman` or `docker`.
-- Two free `/24` ranges in the cluster VPC for the database subnets (default `10.0.200.0/24`, `10.0.201.0/24`).
+- Free space in the cluster VPC for two database subnets: `DB_SUBNET_CIDRS="auto"` picks two free `/24` at the top of the VPC range.
 - The cluster private subnets need egress (NAT) for SSM and the bastion packages.
 
 ### Install the prerequisites (only what is missing)
